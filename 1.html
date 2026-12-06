@@ -2,433 +2,302 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>蜥蜴快跑 · Lizard Dash</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>蜥蜴快跑</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body {
-    height: 100%;
-    background: #1a1207;
-    overflow: hidden;
-    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-    touch-action: none;
-    -webkit-user-select: none;
-    user-select: none;
-  }
-  #wrap {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  canvas {
-    display: block;
-    background: #d9a441;
-    box-shadow: 0 10px 40px rgba(0,0,0,.6);
-    border-radius: 12px;
-    max-width: 100%;
-    max-height: 100%;
-  }
-  /* 覆盖层 */
-  .overlay {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 18px;
-    background: rgba(20, 12, 4, .72);
-    color: #fff;
-    text-align: center;
-    padding: 24px;
-    border-radius: 12px;
-  }
-  .hidden { display: none !important; }
-  .overlay h1 {
-    font-size: 42px;
-    letter-spacing: 4px;
-    color: #ffd257;
-    text-shadow: 0 3px 0 rgba(0,0,0,.35);
-  }
-  .overlay p { font-size: 16px; line-height: 1.8; color: #f3e6c8; }
-  .overlay .big-score { font-size: 30px; color: #ffd257; }
-  .btn {
-    padding: 14px 40px;
-    font-size: 18px;
-    font-weight: bold;
-    color: #3a2405;
-    background: linear-gradient(#ffd76e, #f5a623);
-    border: none;
-    border-radius: 30px;
-    cursor: pointer;
-    box-shadow: 0 5px 0 #b97410;
-  }
-  .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #b97410; }
-  .hint { font-size: 13px; color: #cdb488; }
+:root{--ink:#26361f;--paper:#f6efd9;--accent:#e8731a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#2b3a22;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;touch-action:none}
+canvas{display:block;width:100vw;height:100vh;height:100dvh}
+.hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:12px 16px;pointer-events:none;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.hud .l{font-size:14px;opacity:.9;line-height:1.5}
+.hud .r{text-align:right}
+.hud .score{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+.hud .best{font-size:13px;opacity:.85;margin-top:4px}
+.panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(20,30,15,.55);padding:20px}
+.panel.hide{display:none}
+.card{background:var(--paper);color:var(--ink);border-radius:20px;padding:26px 28px;text-align:center;max-width:340px;width:100%;box-shadow:0 10px 0 rgba(0,0,0,.25)}
+.card h1{margin:0 0 6px;font-size:30px}
+.card p{margin:6px 0;font-size:15px;line-height:1.55}
+.card .big{font-size:44px;font-weight:800;color:var(--accent);margin:4px 0}
+.btn{margin-top:14px;display:inline-block;background:var(--accent);color:#fff;font-weight:700;font-size:18px;padding:12px 34px;border-radius:999px;border:0;box-shadow:0 4px 0 #a84e0b;cursor:pointer}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #a84e0b}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div id="wrap">
-  <canvas id="game" width="480" height="760"></canvas>
-
-  <div id="startOverlay" class="overlay">
-    <h1>蜥蜴快跑</h1>
-    <p>五条跑道，篮球不断砸下！<br>上滑 / 下滑切换跑道，躲开篮球跑得越久分越高。</p>
-    <button class="btn" id="startBtn">开始游戏</button>
-    <span class="hint">手机：上下滑动 &nbsp;·&nbsp; 电脑：↑ ↓ 方向键</span>
-  </div>
-
-  <div id="overOverlay" class="overlay hidden">
-    <h1>游戏结束</h1>
-    <div class="big-score">得分：<span id="finalScore">0</span></div>
-    <p>历史最高：<span id="bestScore">0</span></p>
-    <button class="btn" id="restartBtn">再来一局</button>
+<canvas id="c"></canvas>
+<div class="hud">
+  <div class="l">速度 <b id="spd">x1.0</b><br>上滑 / 下滑换道</div>
+  <div class="r"><div class="score" id="score">0</div><div class="best" id="best">最高 0</div></div>
+</div>
+<div class="panel" id="start">
+  <div class="card">
+    <h1>🦎 蜥蜴快跑</h1>
+    <p>5 条通道,<b>上滑 / 下滑</b>切换通道,躲开滚来的篮球!<br>电脑:↑ ↓ 或 W S 键</p>
+    <p>跑得越久分数越高,速度越来越快。</p>
+    <button class="btn" id="go">开始游戏</button>
   </div>
 </div>
-
+<div class="panel hide" id="over">
+  <div class="card">
+    <h1>被篮球撞到啦!</h1>
+    <p>本次得分</p>
+    <div class="big" id="fs">0</div>
+    <p id="fb"></p>
+    <button class="btn" id="again">再来一次</button>
+  </div>
+</div>
 <script>
-(function () {
-  const canvas = document.getElementById('game');
-  const ctx = canvas.getContext('2d');
-  const W = canvas.width;
-  const H = canvas.height;
+(function(){
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const elScore=document.getElementById('score'),elBest=document.getElementById('best'),elSpd=document.getElementById('spd');
+const pStart=document.getElementById('start'),pOver=document.getElementById('over');
+const LANES=5;
+let W,H,dpr,top,lh,u;
+let state='ready'; // ready | playing | over
+let lane=2,ly=0,t=0,dist=0,score=0,best=0,spawnLeft=0,shake=0,overAt=0,phase=0;
+let balls=[],dust=[];
+try{best=+localStorage.getItem('lizardBest')||0}catch(e){}
+elBest.textContent='最高 '+best;
 
-  const LANES = 5;
-  const laneH = H / LANES;
+function resize(){
+  dpr=Math.min(window.devicePixelRatio||1,2);
+  W=window.innerWidth;H=window.innerHeight;
+  cv.width=W*dpr;cv.height=H*dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  top=Math.max(64,H*0.13);
+  lh=(H-top-H*0.03)/LANES;
+  u=Math.min(lh,W/4.2);
+  ly=laneY(lane);
+}
+function laneY(i){return top+lh*(i+0.5)}
+function lizX(){return W*0.2}
+window.addEventListener('resize',resize);
+resize();
 
-  // 游戏状态
-  const STATE = { START: 0, PLAYING: 1, OVER: 2 };
-  let state = STATE.START;
+function reset(){
+  lane=2;ly=laneY(2);t=0;dist=0;score=0;balls=[];dust=[];spawnLeft=W*0.8;shake=0;
+  elScore.textContent='0';
+}
+function speed(){
+  const sc=Math.min(Math.max(W/900,0.75),1.4);
+  return Math.min(280+t*11,1000)*sc;
+}
+function startGame(){
+  reset();state='playing';
+  pStart.classList.add('hide');pOver.classList.add('hide');
+}
+function gameOver(){
+  state='over';overAt=performance.now();shake=0.4;
+  const s=Math.floor(score);
+  let isNew=false;
+  if(s>best){best=s;isNew=true;try{localStorage.setItem('lizardBest',String(best))}catch(e){}}
+  elBest.textContent='最高 '+best;
+  document.getElementById('fs').textContent=s;
+  document.getElementById('fb').textContent=isNew?'🎉 新纪录!':'最高分 '+best;
+  setTimeout(()=>pOver.classList.remove('hide'),350);
+}
+function move(d){
+  if(state!=='playing')return;
+  const n=Math.max(0,Math.min(LANES-1,lane+d));
+  if(n!==lane){lane=n;for(let i=0;i<5;i++)dust.push({x:lizX(),y:ly,vx:-60-Math.random()*80,vy:(Math.random()-.5)*60,l:.4})}
+}
 
-  let player, balls, score, elapsed, speed, spawnTimer, spawnInterval, best;
-  let bgOffset = 0;
-
-  best = Number(localStorage.getItem('lizardDashBest') || 0);
-
-  function reset() {
-    player = {
-      lane: Math.floor(LANES / 2),
-      x: 92,
-      y: laneCenter(Math.floor(LANES / 2)),
-      w: 66,
-      h: 34
-    };
-    balls = [];
-    score = 0;
-    elapsed = 0;
-    speed = 230;            // 初始下落速度 px/s
-    spawnTimer = 0;
-    spawnInterval = 1.1;    // 初始生成间隔 s
-    bgOffset = 0;
+// ---------- input ----------
+addEventListener('keydown',e=>{
+  const k=e.key;
+  if(k==='ArrowUp'||k==='w'||k==='W'){e.preventDefault();move(-1)}
+  else if(k==='ArrowDown'||k==='s'||k==='S'){e.preventDefault();move(1)}
+  else if(k===' '||k==='Enter'){
+    if(state==='ready')startGame();
+    else if(state==='over'&&performance.now()-overAt>500)startGame();
   }
+});
+let sy=null,sx=null;
+function pDown(x,y){sx=x;sy=y}
+function pMove(x,y){
+  if(sy===null)return;
+  const dy=y-sy;
+  if(Math.abs(dy)>26&&Math.abs(dy)>Math.abs(x-sx)*0.6){move(dy>0?1:-1);sy=y;sx=x}
+}
+function pUp(){sy=null}
+cv.addEventListener('touchstart',e=>{e.preventDefault();const p=e.touches[0];pDown(p.clientX,p.clientY)},{passive:false});
+cv.addEventListener('touchmove',e=>{e.preventDefault();const p=e.touches[0];pMove(p.clientX,p.clientY)},{passive:false});
+cv.addEventListener('touchend',pUp);cv.addEventListener('touchcancel',pUp);
+cv.addEventListener('mousedown',e=>pDown(e.clientX,e.clientY));
+addEventListener('mousemove',e=>pMove(e.clientX,e.clientY));
+addEventListener('mouseup',pUp);
+cv.addEventListener('wheel',e=>{e.preventDefault();if(Math.abs(e.deltaY)>4)move(e.deltaY>0?1:-1)},{passive:false});
+document.getElementById('go').addEventListener('click',startGame);
+document.getElementById('again').addEventListener('click',startGame);
 
-  function laneCenter(i) { return laneH * i + laneH / 2; }
+// ---------- spawning ----------
+function spawnWave(){
+  let k=1;
+  if(t>14&&Math.random()<0.35)k=2;
+  if(t>40&&Math.random()<0.3)k=3;
+  const ls=[0,1,2,3,4].sort(()=>Math.random()-.5).slice(0,k);
+  ls.forEach(l=>balls.push({lane:l,x:W+u,rot:Math.random()*6}));
+}
 
-  /* ---------- 控制 ---------- */
-  function moveUp() {
-    if (state !== STATE.PLAYING) return;
-    if (player.lane > 0) player.lane--;
-  }
-  function moveDown() {
-    if (state !== STATE.PLAYING) return;
-    if (player.lane < LANES - 1) player.lane++;
-  }
-
-  // 键盘
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { e.preventDefault(); moveUp(); }
-    if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { e.preventDefault(); moveDown(); }
-  });
-
-  // 触摸滑动
-  let touchStartY = null, touchStartX = null;
-  canvas.addEventListener('touchstart', (e) => {
-    e.preventDefault();
-    const t = e.changedTouches[0];
-    touchStartY = t.clientY;
-    touchStartX = t.clientX;
-  }, { passive: false });
-
-  canvas.addEventListener('touchend', (e) => {
-    e.preventDefault();
-    if (touchStartY === null) return;
-    const t = e.changedTouches[0];
-    const dy = t.clientY - touchStartY;
-    const dx = t.clientX - touchStartX;
-    if (Math.abs(dy) > 24 && Math.abs(dy) > Math.abs(dx)) {
-      if (dy < 0) moveUp(); else moveDown();
+// ---------- drawing ----------
+function drawBg(){
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#3d5a2c');g.addColorStop(1,'#2b3f1e');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  // top bar region
+  ctx.fillStyle='#22301a';ctx.fillRect(0,0,W,top-6);
+  for(let i=0;i<LANES;i++){
+    const y0=top+lh*i;
+    ctx.fillStyle=i%2?'#c9a96b':'#d5b87a';
+    ctx.fillRect(0,y0,W,lh);
+    // sand speckles scrolling
+    ctx.fillStyle='rgba(120,85,40,.25)';
+    for(let j=0;j<14;j++){
+      const sp=(j*97+i*53)%100/100;
+      const x=((j*W/14 - dist*(0.9+sp*0.2) + i*37)%(W+40)+(W+40))%(W+40)-20;
+      ctx.beginPath();ctx.arc(x,y0+lh*(0.2+((j*37+i*11)%60)/100),2+sp*2,0,7);ctx.fill();
     }
-    touchStartY = null; touchStartX = null;
-  }, { passive: false });
-
-  /* ---------- 逻辑更新 ---------- */
-  function spawnBall() {
-    // 随机一条或两条跑道
-    const lane = Math.floor(Math.random() * LANES);
-    balls.push(makeBall(lane));
-    // 速度越快，越容易双发
-    if (Math.random() < Math.min(0.35, (speed - 230) / 700)) {
-      let l2 = Math.floor(Math.random() * LANES);
-      if (l2 !== lane) balls.push(makeBall(l2));
-    }
   }
-  function makeBall(lane) {
-    return {
-      lane: lane,
-      y: -30,
-      x: W * 0.25 + Math.random() * (W * 0.6),
-      r: 22,
-      rot: Math.random() * Math.PI * 2,
-      rotSpd: (Math.random() - 0.5) * 4
-    };
+  // lane dividers (dashed, moving)
+  ctx.strokeStyle='rgba(90,60,25,.55)';ctx.lineWidth=3;
+  ctx.setLineDash([22,18]);ctx.lineDashOffset=(dist*1.0)%40;
+  for(let i=1;i<LANES;i++){ctx.beginPath();ctx.moveTo(0,top+lh*i);ctx.lineTo(W,top+lh*i);ctx.stroke()}
+  ctx.setLineDash([]);
+  ctx.fillStyle='#4a3519';ctx.fillRect(0,top-4,W,5);ctx.fillRect(0,H-H*0.03,W,H*0.03);
+  // highlight current lane
+  ctx.fillStyle='rgba(255,255,255,.10)';ctx.fillRect(0,top+lh*lane,W,lh);
+}
+function drawBall(b){
+  const r=u*0.3,x=b.x,y=laneY(b.lane);
+  ctx.fillStyle='rgba(0,0,0,.22)';
+  ctx.beginPath();ctx.ellipse(x,y+r*0.95,r*0.95,r*0.28,0,0,7);ctx.fill();
+  ctx.save();ctx.translate(x,y);ctx.rotate(b.rot);
+  const g=ctx.createRadialGradient(-r*.35,-r*.4,r*.1,0,0,r);
+  g.addColorStop(0,'#ffa550');g.addColorStop(1,'#d9600f');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.fill();
+  ctx.strokeStyle='#2a1406';ctx.lineWidth=Math.max(2,r*0.09);ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(-r,0);ctx.lineTo(r,0);ctx.moveTo(0,-r);ctx.lineTo(0,r);ctx.stroke();
+  ctx.beginPath();ctx.arc(-r*1.55,0,r*1.05,-0.95,0.95);ctx.stroke();
+  ctx.beginPath();ctx.arc(r*1.55,0,r*1.05,Math.PI-0.95,Math.PI+0.95);ctx.stroke();
+  ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.stroke();
+  ctx.restore();
+}
+function drawLizard(x,y,ph,dead){
+  const L=u*1.3,bw=u*0.17;
+  ctx.save();ctx.translate(x,y);
+  if(dead)ctx.rotate(0.5);
+  ctx.fillStyle='rgba(0,0,0,.2)';
+  ctx.beginPath();ctx.ellipse(0,bw*1.5,L*0.45,bw*0.5,0,0,7);ctx.fill();
+  const bob=dead?0:Math.sin(ph*2)*u*0.015;
+  ctx.translate(0,bob);
+  const green='#5fbf3a',dark='#3e8f24',belly='#bfe58a';
+  // legs (behind)
+  function leg(px,off,col){
+    const a=Math.sin(ph+off)*0.9;
+    ctx.strokeStyle=col;ctx.lineWidth=u*0.07;ctx.lineCap='round';ctx.lineJoin='round';
+    const hx=px,hy=bw*0.5;
+    const kx=hx+Math.sin(a)*u*0.14,ky=hy+u*0.13;
+    const fx=kx+Math.sin(a*1.2+0.6)*u*0.1+u*0.04,fy=hy+u*0.26+Math.max(0,-Math.cos(a))*-u*0.04;
+    ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(kx,ky);ctx.lineTo(fx,fy);ctx.stroke();
   }
+  if(!dead){leg(-L*0.18,Math.PI,dark);leg(L*0.2,0,dark)}
+  // tail
+  ctx.strokeStyle=green;ctx.lineCap='round';
+  const segs=9;let px=-L*0.28,py=0;
+  for(let i=1;i<=segs;i++){
+    const f=i/segs;
+    const nx=-L*0.28-f*L*0.62;
+    const ny=Math.sin(ph*1.2-f*4)*u*0.07*f+(dead?f*u*0.1:0);
+    ctx.lineWidth=bw*1.5*(1-f)+u*0.015;
+    ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(nx,ny);ctx.stroke();
+    px=nx;py=ny;
+  }
+  // body
+  ctx.fillStyle=green;ctx.beginPath();ctx.ellipse(0,0,L*0.32,bw,0,0,7);ctx.fill();
+  ctx.fillStyle=belly;ctx.beginPath();ctx.ellipse(0,bw*0.45,L*0.28,bw*0.5,0,0,Math.PI);ctx.fill();
+  ctx.fillStyle=dark;
+  for(let i=-2;i<=2;i++){ctx.beginPath();ctx.ellipse(i*L*0.1,-bw*0.35,u*0.035,u*0.05,0,0,7);ctx.fill()}
+  // head
+  const hx=L*0.34;
+  ctx.fillStyle=green;ctx.beginPath();ctx.ellipse(hx,-bw*0.1,L*0.17,bw*0.85,0,0,7);ctx.fill();
+  ctx.fillStyle=belly;ctx.beginPath();ctx.ellipse(hx+L*0.02,bw*0.35,L*0.14,bw*0.35,0,0,Math.PI);ctx.fill();
+  // eye
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(hx+L*0.03,-bw*0.45,u*0.055,0,7);ctx.fill();
+  ctx.strokeStyle='#111';ctx.fillStyle='#111';ctx.lineWidth=2;
+  if(dead){
+    const ex=hx+L*0.03,ey=-bw*0.45,s=u*0.035;
+    ctx.beginPath();ctx.moveTo(ex-s,ey-s);ctx.lineTo(ex+s,ey+s);ctx.moveTo(ex+s,ey-s);ctx.lineTo(ex-s,ey+s);ctx.stroke();
+  }else{ctx.beginPath();ctx.arc(hx+L*0.045,-bw*0.45,u*0.026,0,7);ctx.fill()}
+  // tongue
+  if(!dead&&Math.sin(ph*0.5)>0.8){
+    ctx.strokeStyle='#e33a4a';ctx.lineWidth=2;ctx.beginPath();
+    ctx.moveTo(hx+L*0.16,0);ctx.lineTo(hx+L*0.26,-2);ctx.lineTo(hx+L*0.3,-6);ctx.moveTo(hx+L*0.26,-2);ctx.lineTo(hx+L*0.3,3);ctx.stroke();
+  }
+  // legs (front)
+  if(!dead){leg(-L*0.18,0,green);leg(L*0.2,Math.PI,green)}
+  ctx.restore();
+}
 
-  function update(dt) {
-    elapsed += dt;
-
-    // 速度随时间逐渐加快
-    speed = 230 + elapsed * 14;
-    speed = Math.min(speed, 720);
-
-    // 生成间隔随速度缩短
-    spawnInterval = Math.max(0.45, 1.1 - elapsed * 0.02);
-
-    // 分数：坚持越久越高，且随速度加成
-    score += dt * 10 * (1 + (speed - 230) / 300);
-
-    bgOffset = (bgOffset + speed * dt) % laneH;
-
-    // 玩家平滑移动到目标跑道
-    const targetY = laneCenter(player.lane);
-    player.y += (targetY - player.y) * Math.min(1, dt * 14);
-
-    // 生成篮球
-    spawnTimer += dt;
-    if (spawnTimer >= spawnInterval) {
-      spawnTimer = 0;
-      spawnBall();
+// ---------- loop ----------
+let last=performance.now();
+function frame(now){
+  let dt=Math.min((now-last)/1000,0.05);last=now;
+  const run=state==='playing';
+  const sp=run?speed():0;
+  if(run){
+    t+=dt;
+    dist+=sp*dt;
+    score+=sp*dt/18;
+    phase+=dt*(9+sp/60);
+    spawnLeft-=sp*dt;
+    if(spawnLeft<=0){
+      spawnWave();
+      const gapT=Math.max(0.7,1.5-t*0.02)*(0.9+Math.random()*0.35);
+      spawnLeft=sp*gapT;
     }
-
-    // 篮球下落
-    for (const b of balls) {
-      b.y += speed * dt;
-      b.rot += b.rotSpd * dt;
-    }
-    // 移除出界
-    balls = balls.filter(b => b.y - b.r < H + 40);
-
-    // 碰撞检测：同一条跑道且纵向接近即判定被砸中
-    const py = player.y, ph = player.h;
-    for (const b of balls) {
-      if (b.lane !== player.lane) continue;
-      if (Math.abs(b.y - py) < (ph / 2 + b.r - 6)) {
-        gameOver();
-        return;
+    elScore.textContent=Math.floor(score);
+    elSpd.textContent='x'+(sp/(Math.min(Math.max(W/900,0.75),1.4)*280)).toFixed(1);
+  }else if(state==='ready'){
+    phase+=dt*8;dist+=140*dt;
+  }
+  ly+=(laneY(lane)-ly)*Math.min(1,dt*20);
+  const r=u*0.3;
+  for(const b of balls){
+    b.x-=sp*dt;
+    b.rot-=sp*dt/r;
+  }
+  balls=balls.filter(b=>b.x>-u);
+  // collision
+  if(run){
+    const lx=lizX();
+    for(const b of balls){
+      const by=laneY(b.lane);
+      if(Math.abs(b.x-lx)<r+u*0.5&&Math.abs(by-ly)<r+u*0.1&&Math.abs(b.x-lx)<r+u*0.42){
+        // refine: horizontal overlap with body (head is forward, tail is behind)
+        if(b.x>lx-u*0.55-r*0.5&&b.x<lx+u*0.62+r*0.5){gameOver();break}
       }
     }
   }
+  dust.forEach(d=>{d.x+=d.vx*dt;d.y+=d.vy*dt;d.l-=dt});
+  dust=dust.filter(d=>d.l>0);
+  if(shake>0)shake-=dt;
 
-  function gameOver() {
-    state = STATE.OVER;
-    const final = Math.floor(score);
-    if (final > best) {
-      best = final;
-      localStorage.setItem('lizardDashBest', best);
-    }
-    document.getElementById('finalScore').textContent = final;
-    document.getElementById('bestScore').textContent = best;
-    document.getElementById('overOverlay').classList.remove('hidden');
-  }
-
-  /* ---------- 绘制 ---------- */
-  function drawBackground() {
-    // 沙地渐变
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#e8b95a');
-    g.addColorStop(1, '#c98a2e');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-
-    // 跑道分隔线 + 移动纹路（体现前进速度）
-    ctx.strokeStyle = 'rgba(120,70,15,.25)';
-    ctx.lineWidth = 2;
-    for (let i = 1; i < LANES; i++) {
-      const y = laneH * i;
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(W, y);
-      ctx.stroke();
-    }
-
-    // 横向滚动短线，表现向前奔跑
-    ctx.strokeStyle = 'rgba(255,240,200,.35)';
-    ctx.lineWidth = 3;
-    for (let i = 0; i < LANES; i++) {
-      const cy = laneCenter(i);
-      for (let k = -1; k < 3; k++) {
-        const y = ((cy + bgOffset) % laneH + laneH) % laneH + (i * laneH);
-        ctx.beginPath();
-        ctx.moveTo(W * 0.15, y);
-        ctx.lineTo(W * 0.3, y);
-        ctx.stroke();
-      }
-    }
-  }
-
-  function drawLizard() {
-    const x = player.x, y = player.y;
-    ctx.save();
-    ctx.translate(x, y);
-
-    // 尾巴
-    ctx.strokeStyle = '#3f9b3f';
-    ctx.lineWidth = 9;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-28, 0);
-    ctx.quadraticCurveTo(-48, -6, -56, 6);
-    ctx.stroke();
-
-    // 后腿 / 前腿
-    ctx.fillStyle = '#2f7d2f';
-    roundRect(-18, 10, 12, 10, 4);
-    roundRect(8, 10, 12, 10, 4);
-
-    // 身体
-    ctx.fillStyle = '#57b957';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 30, 16, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 肚皮
-    ctx.fillStyle = '#bfe8a8';
-    ctx.beginPath();
-    ctx.ellipse(2, 5, 20, 8, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 头
-    ctx.fillStyle = '#57b957';
-    ctx.beginPath();
-    ctx.arc(28, -2, 13, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 眼睛
-    ctx.fillStyle = '#fff';
-    ctx.beginPath();
-    ctx.arc(31, -6, 4.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#111';
-    ctx.beginPath();
-    ctx.arc(32, -6, 2.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 背上斑纹
-    ctx.fillStyle = '#3f9b3f';
-    ctx.beginPath();
-    ctx.arc(-6, -8, 4, 0, Math.PI * 2);
-    ctx.arc(6, -9, 3.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
-  }
-
-  function roundRect(x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.fill();
-  }
-
-  function drawBall(b) {
-    ctx.save();
-    ctx.translate(b.x, b.y);
-    ctx.rotate(b.rot);
-
-    // 球体
-    ctx.fillStyle = '#e8762b';
-    ctx.beginPath();
-    ctx.arc(0, 0, b.r, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 高光
-    ctx.fillStyle = 'rgba(255,255,255,.25)';
-    ctx.beginPath();
-    ctx.arc(-7, -8, 6, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 黑色纹路
-    ctx.strokeStyle = '#2a1505';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, b.r, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(-b.r, 0); ctx.lineTo(b.r, 0);
-    ctx.moveTo(0, -b.r); ctx.lineTo(0, b.r);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(-b.r, 0, b.r, -Math.PI / 3, Math.PI / 3);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(b.r, 0, b.r, Math.PI - Math.PI / 3, Math.PI + Math.PI / 3);
-    ctx.stroke();
-
-    ctx.restore();
-  }
-
-  function drawScore() {
-    ctx.save();
-    // 右上角分数板
-    ctx.fillStyle = 'rgba(0,0,0,.45)';
-    roundRect(W - 150, 18, 132, 54, 12);
-    ctx.fill();
-    ctx.fillStyle = '#ffd257';
-    ctx.font = 'bold 26px system-ui, sans-serif';
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('得分 ' + Math.floor(score), W - 30, 45);
-    ctx.restore();
-  }
-
-  function render() {
-    drawBackground();
-    for (const b of balls) drawBall(b);
-    drawLizard();
-    drawScore();
-  }
-
-  /* ---------- 主循环 ---------- */
-  let last = performance.now();
-  function loop(now) {
-    let dt = (now - last) / 1000;
-    last = now;
-    if (dt > 0.05) dt = 0.05; // 防止切后台后大步长
-
-    if (state === STATE.PLAYING) update(dt);
-    render();
-    requestAnimationFrame(loop);
-  }
-
-  function startGame() {
-    reset();
-    state = STATE.PLAYING;
-    document.getElementById('startOverlay').classList.add('hidden');
-    document.getElementById('overOverlay').classList.add('hidden');
-  }
-
-  document.getElementById('startBtn').addEventListener('click', startGame);
-  document.getElementById('restartBtn').addEventListener('click', startGame);
-
-  reset();
-  requestAnimationFrame(loop);
+  ctx.save();
+  if(shake>0){ctx.translate((Math.random()-.5)*10*shake*2.5,(Math.random()-.5)*10*shake*2.5)}
+  drawBg();
+  dust.forEach(d=>{ctx.fillStyle='rgba(255,240,200,'+Math.max(0,d.l*1.8)+')';ctx.beginPath();ctx.arc(d.x,d.y,3,0,7);ctx.fill()});
+  // draw balls in lane order for sensible overlap
+  const lizLane=ly;
+  const behind=balls.filter(b=>laneY(b.lane)<=lizLane),front=balls.filter(b=>laneY(b.lane)>lizLane);
+  behind.forEach(drawBall);
+  drawLizard(lizX(),ly,phase,state==='over');
+  front.forEach(drawBall);
+  ctx.restore();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
 })();
 </script>
 </body>
