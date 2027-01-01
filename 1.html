@@ -115,24 +115,35 @@
       color: #fbbf24;
     }
 
-    /* 右上角音效按钮 */
-    #sound-btn {
-      position: fixed;
-      top: 16px;
-      right: 16px;
-      width: 42px;
-      height: 42px;
-      border-radius: 12px;
-      border: 1.5px solid rgba(255, 255, 255, 0.18);
-      background: rgba(15, 23, 42, 0.8);
-      color: #fff;
-      font-size: 18px;
-      cursor: pointer;
-      z-index: 15;
+    /* 比分左右两侧的随机投球力度 */
+    .power-pill {
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
+      min-width: 68px;
+      padding: 5px 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      font-variant-numeric: tabular-nums;
     }
+
+    .power-pill .power-label {
+      font-size: 10px;
+      color: #94a3b8;
+      letter-spacing: 0.5px;
+      line-height: 1.2;
+    }
+
+    .power-pill .power-val {
+      font-size: 16px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .power-pill.p1 .power-val { color: #86efac; }
+    .power-pill.p2 .power-val { color: #fca5a5; }
 
     /* 底部按键提示 */
     #controls-bar {
@@ -576,6 +587,10 @@
     <canvas id="court" width="1100" height="620"></canvas>
 
     <div id="scoreboard">
+      <div class="power-pill p1">
+        <span class="power-label">投球力度</span>
+        <span id="hud-p1-power" class="power-val">100%</span>
+      </div>
       <div class="team-box p1">
         <div class="team-dot p1"></div>
         <div id="hud-p1-name" class="team-name">Player 1</div>
@@ -590,9 +605,11 @@
         <div id="hud-p2-name" class="team-name">Player 2</div>
         <div id="hud-p2-score" class="team-score">0</div>
       </div>
+      <div class="power-pill p2">
+        <span class="power-label">投球力度</span>
+        <span id="hud-p2-power" class="power-val">100%</span>
+      </div>
     </div>
-
-    <button id="sound-btn" title="切换音效">🔊</button>
 
     <div id="controls-bar">
       <span class="ctrl-p1"><b>P1 绿蜥蜴:</b> A/D 移动 · W 跳跃 · F 投篮 · G 抢断</span>
@@ -681,6 +698,7 @@
       const H = 620;
       const FLOOR_Y = 540;
       const GRAVITY = 1550;
+      const BALL_GRAVITY = GRAVITY * 0.78;
       let winScore = 6;
 
       // DOM 引用
@@ -692,6 +710,8 @@
       const hudP2Name = document.getElementById('hud-p2-name');
       const hudP1Score = document.getElementById('hud-p1-score');
       const hudP2Score = document.getElementById('hud-p2-score');
+      const hudP1Power = document.getElementById('hud-p1-power');
+      const hudP2Power = document.getElementById('hud-p2-power');
       const hudWinLabel = document.getElementById('hud-win-label');
       const scoreSlider = document.getElementById('score-slider');
       const scoreSliderVal = document.getElementById('score-slider-val');
@@ -701,92 +721,6 @@
       const startBtn = document.getElementById('start-btn');
       const rematchBtn = document.getElementById('rematch-btn');
       const renameBtn = document.getElementById('rename-btn');
-      const soundBtn = document.getElementById('sound-btn');
-
-      // 简易 Web Audio 音效
-      let soundOn = true;
-      let audioCtx = null;
-
-      function getAudio() {
-        if (!soundOn) return null;
-        if (!audioCtx) {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (AC) audioCtx = new AC();
-        }
-        if (audioCtx && audioCtx.state === 'suspended') {
-          audioCtx.resume().catch(() => {});
-        }
-        return audioCtx;
-      }
-
-      function playSound(kind) {
-        const ac = getAudio();
-        if (!ac) return;
-        const now = ac.currentTime;
-        const osc = ac.createOscillator();
-        const gain = ac.createGain();
-        osc.connect(gain);
-        gain.connect(ac.destination);
-
-        if (kind === 'jump') {
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(220, now);
-          osc.frequency.exponentialRampToValueAtTime(420, now + 0.1);
-          gain.gain.setValueAtTime(0.08, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-          osc.start(now);
-          osc.stop(now + 0.11);
-        } else if (kind === 'shoot') {
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(340, now);
-          osc.frequency.exponentialRampToValueAtTime(580, now + 0.12);
-          gain.gain.setValueAtTime(0.09, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-          osc.start(now);
-          osc.stop(now + 0.13);
-        } else if (kind === 'bounce') {
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(140, now);
-          osc.frequency.exponentialRampToValueAtTime(65, now + 0.08);
-          gain.gain.setValueAtTime(0.1, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-          osc.start(now);
-          osc.stop(now + 0.09);
-        } else if (kind === 'score') {
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(523.25, now);
-          osc.frequency.setValueAtTime(659.25, now + 0.08);
-          osc.frequency.setValueAtTime(783.99, now + 0.16);
-          gain.gain.setValueAtTime(0.12, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-          osc.start(now);
-          osc.stop(now + 0.35);
-        } else if (kind === 'steal') {
-          osc.type = 'square';
-          osc.frequency.setValueAtTime(280, now);
-          osc.frequency.exponentialRampToValueAtTime(620, now + 0.08);
-          gain.gain.setValueAtTime(0.06, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-          osc.start(now);
-          osc.stop(now + 0.09);
-        } else if (kind === 'win') {
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(523.25, now);
-          osc.frequency.setValueAtTime(659.25, now + 0.1);
-          osc.frequency.setValueAtTime(783.99, now + 0.2);
-          osc.frequency.setValueAtTime(1046.5, now + 0.3);
-          gain.gain.setValueAtTime(0.14, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
-          osc.start(now);
-          osc.stop(now + 0.55);
-        }
-      }
-
-      soundBtn.addEventListener('click', () => {
-        soundOn = !soundOn;
-        soundBtn.textContent = soundOn ? '🔊' : '🔇';
-        if (soundOn) getAudio();
-      });
 
       // 篮筐定义（左侧篮筐供 P2 红蜥蜴进攻，右侧篮筐供 P1 绿蜥蜴进攻）
       const hoops = {
@@ -849,7 +783,16 @@
           shootAnim: 0,
           runCycle: 0,
           tongueTimer: Math.random() * 6,
+          power: 1,
         };
+      }
+
+      // 随机投球力度（40% ~ 180%）
+      function rollPower(player) {
+        const pct = 40 + Math.floor(Math.random() * 141);
+        player.power = pct / 100;
+        const el = player.id === 1 ? hudP1Power : hudP2Power;
+        if (el) el.textContent = `${pct}%`;
       }
 
       // P1: 绿色蜥蜴, P2: 红色蜥蜴
@@ -868,7 +811,25 @@
         pickupLock: 0,
         lastShooter: null,
         dribblePhase: 0,
+        aimPhase: 0,
+        aimTheta: 0.9, // 弧度：相对水平面的仰角，随时间一直旋转摆动
       };
+
+      function getAimData(player) {
+        const targetHoop = player.id === 1 ? hoops.right : hoops.left;
+        const dirSign = player.id === 1 ? 1 : -1;
+        const dist = Math.max(120, Math.abs(targetHoop.centerX - ball.x));
+        const hDiff = Math.max(0, ball.y - targetHoop.rimY);
+        const baseSpeed = Math.max(580, Math.min(1080, Math.sqrt(dist * BALL_GRAVITY) + hDiff * 0.42));
+        const speed = baseSpeed * player.power;
+        const theta = ball.aimTheta;
+        return {
+          vx: Math.cos(theta) * speed * dirSign,
+          vy: -Math.sin(theta) * speed,
+          angle: Math.atan2(-Math.sin(theta), Math.cos(theta) * dirSign),
+          color: player.id === 1 ? '#4ade80' : '#f87171',
+        };
+      }
 
       const particles = [];
 
@@ -941,7 +902,6 @@
         if (player.onGround) {
           player.vy = -690;
           player.onGround = false;
-          playSound('jump');
         }
       }
 
@@ -967,7 +927,6 @@
           ball.owner = player;
           ball.pickupLock = 0.22;
           spawnParticles(ball.x, ball.y, '#fde047', 14);
-          playSound('steal');
           return;
         }
 
@@ -977,39 +936,25 @@
           ball.owner = player;
           player.hasBall = true;
           spawnParticles(ball.x, ball.y, player.accent, 10);
-          playSound('steal');
           return;
         }
-
-        playSound('jump');
       }
 
       function tryShoot(player) {
         if (ball.owner !== player) return;
 
-        const targetHoop = player.id === 1 ? hoops.right : hoops.left;
-        const dx = targetHoop.centerX - ball.x;
-        const dy = (targetHoop.rimY - 18) - ball.y;
-
-        // S / ↓ 微调低弧度
-        let arcMod = 0;
-        if (player.id === 1 && keys['KeyS']) arcMod = 65;
-        if (player.id === 2 && keys['ArrowDown']) arcMod = 65;
-
-        // 计算抛物线飞行时间，让投篮既有弧度又容易命中
-        const dist = Math.abs(dx);
-        const flightTime = Math.max(0.48, Math.min(0.95, 0.42 + dist / 1250));
-
+        const aim = getAimData(player);
         ball.owner = null;
         player.hasBall = false;
         player.shootAnim = 0.25;
         ball.pickupLock = 0.28;
         ball.lastShooter = player;
 
-        ball.vx = dx / flightTime;
-        ball.vy = (dy - 0.5 * GRAVITY * flightTime * flightTime) / flightTime + arcMod;
+        ball.vx = aim.vx;
+        ball.vy = aim.vy;
 
-        playSound('shoot');
+        // 每次投篮后重新随机该玩家的下一次投球力度
+        rollPower(player);
       }
 
       function resetRound() {
@@ -1045,6 +990,9 @@
         ball.pickupLock = 0;
         ball.lastShooter = null;
 
+        rollPower(p1);
+        rollPower(p2);
+
         game.phase = 'playing';
       }
 
@@ -1076,7 +1024,6 @@
 
         startOverlay.classList.add('hidden');
         gameoverOverlay.classList.add('hidden');
-        getAudio();
         resetRound();
       }
 
@@ -1109,7 +1056,6 @@
 
         if (game.p1Score >= winScore || game.p2Score >= winScore) {
           game.phase = 'gameover';
-          playSound('win');
           const p1Won = game.p1Score >= winScore;
           const winnerName = p1Won ? game.p1Name : game.p2Name;
           const loserName = p1Won ? game.p2Name : game.p1Name;
@@ -1124,7 +1070,6 @@
         } else {
           game.phase = 'scored';
           game.roundTimer = 1.25;
-          playSound('score');
         }
       }
 
@@ -1180,7 +1125,6 @@
           if (dot < 0) {
             ball.vx -= 1.65 * dot * nx;
             ball.vy -= 1.65 * dot * ny;
-            playSound('bounce');
           }
         }
       }
@@ -1191,6 +1135,10 @@
         if (ball.owner) {
           const owner = ball.owner;
           ball.dribblePhase += dt * 10;
+          ball.aimPhase += dt * 2.6;
+          // 仰角在 20° ~ 80° 之间平滑来回旋转摆动
+          ball.aimTheta = (50 + 30 * Math.sin(ball.aimPhase)) * (Math.PI / 180);
+
           const dribbleOffset = owner.onGround ? Math.abs(Math.sin(ball.dribblePhase)) * 14 : -18;
           ball.x = owner.x + owner.facing * 26;
           ball.y = owner.y - 34 + dribbleOffset;
@@ -1204,7 +1152,7 @@
 
         // 自由球物理
         ball.prevY = ball.y;
-        ball.vy += GRAVITY * 0.78 * dt;
+        ball.vy += BALL_GRAVITY * dt;
         ball.x += ball.vx * dt;
         ball.y += ball.vy * dt;
         ball.rot += ball.vx * dt * 0.035;
@@ -1215,7 +1163,6 @@
           if (Math.abs(ball.vy) > 90) {
             ball.vy = -ball.vy * 0.72;
             ball.vx *= 0.88;
-            playSound('bounce');
           } else {
             ball.vy = 0;
             ball.vx *= 0.94;
@@ -1238,11 +1185,9 @@
             if (isLeft && ball.x - ball.r < h.boardX + 6 && ball.x > h.boardX - 10 && ball.vx < 0) {
               ball.x = h.boardX + 6 + ball.r;
               ball.vx = Math.abs(ball.vx) * 0.72;
-              playSound('bounce');
             } else if (!isLeft && ball.x + ball.r > h.boardX - 6 && ball.x < h.boardX + 10 && ball.vx > 0) {
               ball.x = h.boardX - 6 - ball.r;
               ball.vx = -Math.abs(ball.vx) * 0.72;
-              playSound('bounce');
             }
           }
           // 篮筐边缘碰撞
@@ -1634,6 +1579,65 @@
         ctx.stroke();
       }
 
+      // 绘制一直旋转的投篮方向箭头与抛物线轨迹预览
+      function drawAimArrow() {
+        if (!ball.owner || game.phase !== 'playing') return;
+        const aim = getAimData(ball.owner);
+
+        // 1. 虚点抛物线轨迹（与真实自由球重力一致）
+        for (let i = 1; i <= 7; i++) {
+          const t = i * 0.085;
+          const px = ball.x + aim.vx * t;
+          const py = ball.y + aim.vy * t + 0.5 * BALL_GRAVITY * t * t;
+          if (py > FLOOR_Y) break;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0.18, 0.9 - i * 0.1);
+          ctx.fillStyle = aim.color;
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(2.5, 5.8 - i * 0.45), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 2. 绕球心旋转的指向箭头
+        const startOffset = ball.r + 8;
+        const arrowLen = 46;
+        ctx.save();
+        ctx.translate(ball.x, ball.y);
+        ctx.rotate(aim.angle);
+
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 6.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(startOffset, 0);
+        ctx.lineTo(startOffset + arrowLen, 0);
+        ctx.stroke();
+
+        ctx.strokeStyle = aim.color;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(startOffset, 0);
+        ctx.lineTo(startOffset + arrowLen, 0);
+        ctx.stroke();
+
+        // 箭头头部
+        const tipX = startOffset + arrowLen + 8;
+        ctx.fillStyle = aim.color;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(tipX, 0);
+        ctx.lineTo(tipX - 15, -8.5);
+        ctx.lineTo(tipX - 11, 0);
+        ctx.lineTo(tipX - 15, 8.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
       function render() {
         drawCourt();
         drawHoop(hoops.left, true);
@@ -1641,6 +1645,7 @@
 
         drawPlayer(p1, game.p1Name);
         drawPlayer(p2, game.p2Name);
+        drawAimArrow();
         drawBall();
 
         for (const pt of particles) {
